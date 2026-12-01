@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make Things Sampler</title>
+<meta name="description" content="Any number of samples, any way of playing them. As quick with one sample as with a whole instrument, and up to 128 taps play each sample its own way. AU and VST3 for Mac.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Make Things Sampler">
+<meta property="og:description" content="Any number of samples. Any way of playing them.">
+<meta property="og:url" content="https://makethings.audio/plugins/sampler/">
+<meta property="og:image" content="https://makethings.audio/plugins/media/sampler/hero-still.jpg">
+<link rel="canonical" href="https://makethings.audio/plugins/sampler/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@500&display=swap">
+<script>if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('still');</script>
+<style>
+/* The EQ page's look and its one continuous scroll (Pro Dark, Geist), for the Sampler. Every picture is a recording of the
+   plugin's own window, run in a browser on the plugin's engine (the same C++ core, built for the web) and filmed there. */
+:root {
+  --bg: #111416; --raise: #171b1e; --surface: #1f2528; --ink: #f4f3ef; --text: #c9cdd1; --muted: #9aa0a6; --line: #2c3337; --edge: #5a646b;
+  --accent: #7fa3d6; --hit: #e07a6c; --ring: #4faf84; --amber: #d9a441;
+  --f-display: 'Geist', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --f-body: 'Geist', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --f-mono: 'Geist Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 var(--f-body); overflow-x: clip; }
+img, video { max-width: 100%; display: block; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.hit { color: var(--hit); }
+.ring { color: var(--ring); }
+
+.top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 22px 0; }
+.mark { font: 700 18px/1 var(--f-display); letter-spacing: -0.03em; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.mark span { font: 500 12px var(--f-mono); color: var(--muted); letter-spacing: .1em; margin-left: 8px; text-transform: uppercase; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 10px 20px; border-radius: 999px; font: 600 15px var(--f-body); text-decoration: none; color: #111416; background: var(--accent); transition: transform .2s ease, box-shadow .2s ease; }
+.pill:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -8px rgba(127, 163, 214, .55); }
+.pill.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+.top .pill { margin-left: auto; }
+.acct { font: 500 15px var(--f-body); color: var(--text); text-decoration: none; }
+.acct:hover { color: var(--ink); }
+.ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
+h1 { font: 700 clamp(42px, 11vw, 168px)/0.9 var(--f-display); letter-spacing: -0.055em; color: var(--ink); margin: 0; }
+h1 .hit { text-shadow: 0 0 60px currentColor; }
+
+/* One continuous scroll: a pinned stage, one Sampler window, a camera moving over it. */
+.scroller { position: relative; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--bg); margin: 0; }
+.glow2 { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(45% 40% at 32% 62%, rgba(224, 122, 108, .13), transparent 70%), radial-gradient(42% 38% at 72% 66%, rgba(79, 175, 132, .11), transparent 70%); }
+.persp { position: absolute; inset: 0; perspective: 1800px; perspective-origin: 50% 40%; }
+.world { position: absolute; left: 0; top: 0; width: 1000px; height: 593.75px; transform-origin: 0 0; will-change: transform; border-radius: 6px; background: #111416; box-shadow: 0 0 0 1px var(--line), 0 40px 130px -30px rgba(0, 0, 0, .9); overflow: hidden; }
+.world video, .world img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 0; visibility: hidden; }
+.world [data-box] { object-fit: fill; }
+.dimmer { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; }
+.scrim { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.stage.wide .scrim { background: linear-gradient(90deg, rgba(17, 20, 22, .99) 0, rgba(17, 20, 22, .97) 35%, rgba(17, 20, 22, 0) 45%); }
+.stage.tall .scrim { background: linear-gradient(0deg, rgba(17, 20, 22, .98) 0, rgba(17, 20, 22, .94) 40%, rgba(17, 20, 22, 0) 58%); }
+.t { position: absolute; opacity: 0; visibility: hidden; will-change: transform, opacity; color: var(--text); }
+.stage.wide .t { left: max(32px, 3.4vw); top: 50%; width: 32vw; max-width: 520px; }
+.stage.tall .t { left: 20px; right: 20px; bottom: max(26px, env(safe-area-inset-bottom, 0px)); }
+.stage .t-hero, .stage .t-center { left: 0 !important; right: 0 !important; width: auto !important; max-width: none !important; text-align: center; padding-inline: 20px; }
+.stage .t-hero { top: clamp(64px, 11vh, 110px) !important; bottom: auto !important; }
+.stage .t-center { top: 50% !important; bottom: auto !important; }
+.t h1 { font-size: clamp(36px, min(6.6vw, 13vh), 104px); line-height: .98; text-wrap: balance; }
+@media (max-width: 560px) { .t h1 { font-size: 9.2vw; } }
+.t h2 { font: 700 clamp(34px, min(4.4vw, 8.4vh), 70px)/0.98 var(--f-display); letter-spacing: -0.045em; color: var(--ink); margin: 0; text-wrap: balance; }
+.stage.tall br.wb { display: none; }
+@media (max-height: 700px) { .stage.tall .t .cx { display: none; } }
+.t-center h2 { font-size: clamp(44px, 9vw, 130px); }
+.then { font: 500 clamp(17px, 1.5vw, 21px)/1.28 var(--f-display); letter-spacing: -0.012em; color: var(--muted); margin: 0 0 14px; }
+.line { margin: 16px 0 0; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.42; }
+.t-hero .line { font-size: clamp(18px, 1.7vw, 22px); }
+.t .ctas { margin-top: 20px; }
+.cue { margin: 18px 0 0; font: 500 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.cx { list-style: none; display: flex; flex-wrap: wrap; gap: 7px; margin: 18px 0 0; padding: 0; }
+.cx li { padding: 5px 11px; border-radius: 999px; font: 500 13.5px var(--f-body); color: var(--ink); background: rgba(31, 37, 40, .9); box-shadow: inset 0 0 0 1px var(--line); }
+.t-img { display: none; }
+.mark-in { position: absolute; left: 0; right: 0; top: 0; z-index: 6; }
+/* The header sits where /plugins' does, so nothing in it moves between the two pages. */
+.mark-in .top { padding-block: 16px 0; }
+/* The waitlist button: always on screen, placed by shared/waitlist-pill.js over its slot in the header or in the tour bar. */
+.wl-slot { margin-left: auto; flex: none; width: var(--wl-w, 150px); height: 36px; }
+.pill.wl { position: fixed; z-index: 60; left: 0; top: 0; padding: 8px 18px; font-size: 14.5px; white-space: nowrap; visibility: hidden; transition: box-shadow .2s ease; }
+.pill.wl.placed { visibility: visible; }
+#bar ol { padding-right: var(--wl-room, max(20px, 2vw)); }
+/* The bar is as tall as the waitlist button needs, its links centred in it, the current one underlined at its foot. */
+#bar a { padding-block: 0; line-height: 52px; }
+@media (max-width: 560px) { .mark-in .mark span { display: none; } .pill.wl { padding-inline: 14px; font-size: 13.5px; } }
+
+/* The bar: where you are in the scroll, once the headline has gone. */
+.bar { position: absolute; left: 0; right: 0; top: 0; z-index: 7; opacity: 0; background: rgba(17, 20, 22, .84); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--line); }
+.bar ol { list-style: none; margin: 0 auto; padding: 0 max(20px, 2vw); display: flex; gap: 4px; justify-content: space-between; max-width: 1400px; }
+.bar a { display: block; padding: 11px 6px; font: 500 11.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color .2s ease, box-shadow .2s ease; }
+.bar a:hover, .bar a.done { color: var(--text); }
+.bar a.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--hit); }
+.bar a i { font-style: normal; color: var(--muted); margin-right: 6px; }
+@media (max-width: 1040px) { .bar li { display: none; } .bar li.on { display: block; } .bar ol { justify-content: flex-start; } .bar a { padding-inline: 0; } }
+
+/* After the scroll */
+.after { background: var(--bg); position: relative; z-index: 3; }
+.feat { padding-block: clamp(110px, 14vw, 200px) 0; }
+.feat h2 { font: 700 clamp(44px, 7vw, 104px)/0.94 var(--f-display); letter-spacing: -0.05em; color: var(--ink); margin: 0; text-wrap: balance; }
+.feat .head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px 60px; align-items: end; margin-bottom: clamp(36px, 5vw, 60px); }
+.feat .head p { margin: 0; font-size: clamp(18px, 1.7vw, 21px); max-width: 38ch; }
+.shot { position: relative; display: block; border-radius: 12px; overflow: hidden; background: var(--raise); box-shadow: 0 0 0 1px var(--line), 0 40px 120px -40px rgba(0, 0, 0, .85); aspect-ratio: 16 / 10; }
+.shot img { width: 100%; height: 100%; object-fit: cover; }
+.play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: clamp(28px, 4vw, 60px); align-items: center; }
+.play h2 { font-size: clamp(44px, 6vw, 92px); }
+.play p { margin: 22px 0 0; font-size: clamp(18px, 1.7vw, 21px); max-width: 34ch; }
+.play .ctas { justify-content: flex-start; }
+.roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 901px) { .roles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .roles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.role { padding: clamp(22px, 2.4vw, 32px); border-radius: 16px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.role .kind { margin: 0; font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--hit); }
+.role h3 { margin: 10px 0 0; font: 700 clamp(26px, 2.6vw, 36px)/1.05 var(--f-display); letter-spacing: -0.035em; color: var(--ink); }
+.role p { margin: 12px 0 0; font-size: 16px; line-height: 1.45; }
+.role .opens { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.also { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 26px; margin: 0; padding: 0; list-style: none; }
+.also li { border-top: 1px solid var(--line); padding-top: 16px; }
+.also b { display: block; font: 600 clamp(18px, 1.7vw, 22px)/1.25 var(--f-display); letter-spacing: -0.02em; color: var(--ink); }
+.also span { display: block; margin-top: 6px; font-size: 15.5px; line-height: 1.5; }
+.nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: clamp(90px, 12vw, 160px) 0 0; padding: 0; list-style: none; }
+.nums li { text-align: center; padding: 6px 10px; }
+.nums li + li { border-left: 1px solid var(--line); }
+.nums b { display: block; font: 700 clamp(40px, 5.4vw, 80px)/1 var(--f-display); letter-spacing: -0.05em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.nums span { display: block; margin-top: 10px; font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.made { text-align: center; padding-block: clamp(110px, 14vw, 190px) 0; }
+.made p { margin: 0 auto; max-width: 22ch; font: 700 clamp(34px, 5.2vw, 76px)/1.02 var(--f-display); letter-spacing: -0.045em; text-wrap: balance; }
+.made .h { color: var(--ink); }
+.made .m { color: rgba(244, 243, 239, .32); font-weight: 400; margin-top: 10px; max-width: none; }
+.made .h em { font-style: normal; color: var(--ring); }
+.made .m em { font-style: normal; font-family: var(--f-mono); font-weight: 500; letter-spacing: -0.06em; color: var(--hit); }
+
+.closer { position: relative; text-align: center; padding-block: clamp(84px, 9vw, 130px) clamp(80px, 9vw, 120px); overflow-x: clip; }
+.glow { position: absolute; inset: 0 -20% auto; height: 700px; pointer-events: none; z-index: 0;
+  background: radial-gradient(40% 32% at 30% 58%, rgba(224, 122, 108, .2), transparent 70%), radial-gradient(38% 30% at 72% 62%, rgba(79, 175, 132, .18), transparent 70%), radial-gradient(30% 24% at 52% 30%, rgba(127, 163, 214, .1), transparent 70%); filter: blur(10px); }
+.closer .wrap { position: relative; }
+.closer h2 { font: 700 clamp(44px, 6.4vw, 96px)/0.92 var(--f-display); letter-spacing: -0.055em; color: var(--ink); margin: 0; position: relative; }
+.plans { position: relative; display: grid; grid-template-columns: 1.12fr 1fr 1fr; gap: 16px; align-items: stretch; max-width: 1120px; margin: clamp(40px, 5vw, 64px) auto 0; text-align: left; }
+.plan { display: flex; flex-direction: column; padding: clamp(22px, 2.4vw, 32px); border-radius: 16px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.plan.main { background: var(--surface); box-shadow: inset 0 0 0 1px var(--hit), 0 30px 90px -40px rgba(224, 122, 108, .55); }
+.plan h3 { font: 700 clamp(21px, 2vw, 26px)/1.12 var(--f-display); letter-spacing: -0.03em; color: var(--ink); margin: 0; }
+.plan .kind { margin: 7px 0 0; font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.plan .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 22px 0 0; color: var(--muted); font-size: 15px; }
+.plan .price b { font: 700 clamp(44px, 5vw, 64px)/1 var(--f-display); letter-spacing: -0.05em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.plan .price s { font: 500 22px var(--f-display); color: var(--muted); }
+.plan .price span { flex: 1 0 100%; margin-top: 4px; }
+.plan ul { list-style: none; margin: 20px 0 24px; padding: 18px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; flex: 1; align-content: start; }
+.plan li { font-size: 16px; line-height: 1.38; color: var(--text); }
+.plan .pill { align-self: flex-start; }
+.trial { margin: 26px auto 0; font-size: clamp(16px, 1.5vw, 19px); color: var(--text); position: relative; }
+.plans-wrap { position: relative; }
+.plans-blur { filter: blur(9px); -webkit-user-select: none; user-select: none; pointer-events: none; }
+.plans-blur .price b { filter: blur(7px); }
+.sticker-rail { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.sticker { margin: 0; padding: .32em .72em .36em; border-radius: 16px; background: #ffd23f; color: #111416; font: 800 clamp(34px, 5.6vw, 76px)/1 var(--f-display); letter-spacing: -0.04em; white-space: nowrap; transform: rotate(-5deg); box-shadow: 0 0 0 7px #f4f3ef, 0 24px 60px rgba(0, 0, 0, .65); }
+.notify-link { margin: 26px 0 0; text-align: center; font-size: clamp(15.5px, 1.3vw, 17px); }
+.foot { border-top: 1px solid var(--line); padding-block: 20px 40px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; font: 500 12px var(--f-mono); letter-spacing: .06em; color: var(--muted); }
+.foot a { text-decoration: none; }
+.foot a:hover { color: var(--ink); }
+
+@media (max-width: 900px) {
+  .feat .head, .play { grid-template-columns: minmax(0, 1fr); }
+  .also { grid-template-columns: minmax(0, 1fr); }
+  .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nums { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 34px; }
+  .nums li:nth-child(4) { border-left: 0; }
+}
+@media (max-width: 860px) {
+  .plans { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+  .sticker-rail { align-items: flex-start; }
+  .sticker { position: sticky; top: calc(50svh - 40px); margin-top: 90px; }
+}
+@media (max-width: 560px) {
+  .roles { grid-template-columns: minmax(0, 1fr); }
+  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nums li:nth-child(odd) { border-left: 0; }
+  .nums li:nth-child(4) { border-left: 1px solid var(--line); }
+  .nums li:last-child { grid-column: 1 / -1; border-left: 0; }
+}
+
+/* Reduced motion: no camera. Each beat stands as text and its picture, one after another. */
+html.still .scroller { height: auto !important; }
+html.still .stage { position: static; height: auto; overflow: visible; padding-bottom: 40px; }
+html.still .persp, html.still .scrim, html.still .dimmer, html.still .bar, html.still .glow2 { display: none; }
+html.still .mark-in { position: static; }
+html.still .t { position: static; opacity: 1 !important; visibility: visible !important; transform: none !important; width: auto !important; max-width: 1000px !important; margin: 80px auto 0 !important; padding-inline: 20px; text-align: left; }
+html.still .t-img { display: block; width: 100%; border-radius: 10px; margin-top: 24px; box-shadow: 0 0 0 1px var(--line); }
+@media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="scroller" id="scroller">
+  <div class="stage wide" id="stage">
+    <div class="glow2" aria-hidden="true"></div>
+    <div class="persp" aria-hidden="true">
+      <div class="world" id="world">
+        <video data-clip="hero" src="/plugins/media/sampler/hero.mp4" poster="/plugins/media/sampler/hero.jpg" muted loop playsinline preload="auto"></video>
+        <video data-clip="drop" src="/plugins/media/sampler/drop.mp4" data-poster="/plugins/media/sampler/drop.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="slice" src="/plugins/media/sampler/slice.mp4" data-poster="/plugins/media/sampler/slice.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="methods" src="/plugins/media/sampler/methods.mp4" data-poster="/plugins/media/sampler/methods.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="pages" src="/plugins/media/sampler/pages.mp4" data-poster="/plugins/media/sampler/pages.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="names" src="/plugins/media/sampler/names.mp4" data-poster="/plugins/media/sampler/names.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="trim" src="/plugins/media/sampler/trim.mp4" data-poster="/plugins/media/sampler/trim.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="zones" src="/plugins/media/sampler/zones.mp4" data-poster="/plugins/media/sampler/zones.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="loop" src="/plugins/media/sampler/loop.mp4" data-poster="/plugins/media/sampler/loop.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="mod" src="/plugins/media/sampler/mod.mp4" data-poster="/plugins/media/sampler/mod.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="generate" src="/plugins/media/sampler/generate.mp4" data-poster="/plugins/media/sampler/generate.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="taps" data-box="28,436,620,324" src="/plugins/media/sampler/taps.mp4" data-poster="/plugins/media/sampler/taps.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="methods-close" data-box="28,36,620,724" src="/plugins/media/sampler/methods-close.mp4" data-poster="/plugins/media/sampler/methods-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="pages-close" data-box="28,436,1010,324" src="/plugins/media/sampler/pages-close.mp4" data-poster="/plugins/media/sampler/pages-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="names-close" data-box="28,40,640,400" src="/plugins/media/sampler/names-close.mp4" data-poster="/plugins/media/sampler/names-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="trim-close" data-box="28,40,640,400" src="/plugins/media/sampler/trim-close.mp4" data-poster="/plugins/media/sampler/trim-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="loop-close" data-box="700,36,572,400" src="/plugins/media/sampler/loop-close.mp4" data-poster="/plugins/media/sampler/loop-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="mod-close" data-box="0,36,560,724" src="/plugins/media/sampler/mod-close.mp4" data-poster="/plugins/media/sampler/mod-close.jpg" muted loop playsinline preload="none"></video>
+        <video data-clip="generate-close" data-box="820,30,452,410" src="/plugins/media/sampler/generate-close.mp4" data-poster="/plugins/media/sampler/generate-close.jpg" muted loop playsinline preload="none"></video>
+      </div>
+    </div>
+    <div class="dimmer" id="dimmer"></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="mark-in" id="markIn"><div class="wrap">
+      <header class="top">
+        <a class="mark" href="/plugins/">Make Things<span>Sampler</span></a>
+        <span class="wl-slot" id="wlSlot" aria-hidden="true"></span>
+        <a class="acct" href="/account/">Account</a>
+      </header>
+    </div></div>
+    <nav class="bar" id="bar" aria-label="The tour"><ol>
+      <li><a href="#drop" data-go="drop"><i>1</i>Drop</a></li>
+      <li><a href="#slice" data-go="slice"><i>2</i>Slice</a></li>
+      <li><a href="#taps" data-go="taps"><i>3</i>Taps</a></li>
+      <li><a href="#methods" data-go="methods"><i>4</i>Methods</a></li>
+      <li><a href="#names" data-go="names"><i>5</i>Instruments</a></li>
+      <li><a href="#zones" data-go="zones"><i>6</i>Zones</a></li>
+      <li><a href="#loop" data-go="loop"><i>7</i>Loops</a></li>
+      <li><a href="#modulate" data-go="modulate"><i>8</i>Modulate</a></li>
+      <li><a href="#generate" data-go="generate"><i>9</i>Generate</a></li>
+    </ol></nav>
+
+    <div class="t t-hero" data-b="0">
+      <h1 id="h1">Any number of samples. Any way of <span class="hit">playing them.</span></h1>
+      <p class="line">Fast and intuitive with one sample or four thousand. Everything you expect from a sampler, plus local intelligence that generates and reshapes samples, and smart algorithms that turn them into an instrument, all without any data leaving your computer.</p>
+      <p class="cue" aria-hidden="true">Scroll ↓</p>
+      <img class="t-img" src="/plugins/media/sampler/hero-still.jpg" alt="A drum loop cut into seventeen taps, one on each key, playing in the Sampler’s window." loading="lazy">
+    </div>
+    <div class="t" data-b="1">
+      <p class="then">Drop in a sound.</p>
+      <h2>Say how<br>it <span class="hit">plays.</span></h2>
+      <p class="line">Four ways to play a sample wait under the drop: at its own speed and pitch, as grains, stretched to any length, or as single cycles.</p>
+      <img class="t-img" src="/plugins/media/sampler/drop-still.jpg" alt="A file dragged over the window, which offers Repitch, Granular, Stretch and Cycles." loading="lazy">
+    </div>
+    <div class="t" data-b="2">
+      <p class="then">Got a loop?</p>
+      <h2>Cut it at<br><span class="ring">its hits.</span></h2>
+      <p class="line">Right-click the waveform and Slice shows every cut, and the key it gets, before you commit. Drag any cut to where you want it.</p>
+      <img class="t-img" src="/plugins/media/sampler/slice-still.jpg" alt="Slice, with a drum loop cut at its transients and a key named on each piece." loading="lazy">
+    </div>
+    <div class="t" data-b="3">
+      <p class="then">Here’s the difference.</p>
+      <h2>A tap is one way<br>to <span class="hit">play it.</span></h2>
+      <p class="line">Most samplers play a sample one way. Here it takes up to 128 taps, each with its own region, keys, envelope, filter, dynamics and drive. Each slice you just made is one.</p>
+    </div>
+    <div class="t" data-b="4">
+      <p class="then">Change your mind.</p>
+      <h2>Four methods,<br><span class="ring">one click.</span></h2>
+      <p class="line">Any tap can play by any of them, side by side in the same Sampler.</p>
+      <ul class="cx"><li>Repitch</li><li>Granular</li><li>Stretch</li><li>Cycles</li></ul>
+      <img class="t-img" src="/plugins/media/sampler/methods-still.jpg" alt="One tap switched from Repitch to Granular, Stretch and Cycles while a note plays." loading="lazy">
+    </div>
+    <div class="t" data-b="5">
+      <p class="then">Open a tap out.</p>
+      <h2>Every page has<br>a <span class="hit">picture.</span></h2>
+      <p class="line">Pitch, Amp, Drive, Filter and Dynamics sit side by side, in the order the sound takes. The pictures are live: the filter draws the tap’s spectrum before and after it.</p>
+      <img class="t-img" src="/plugins/media/sampler/pages-still.jpg" alt="A tap opened out into its pages, with the filter’s curve over the tap’s spectrum." loading="lazy">
+    </div>
+    <div class="t" data-b="6">
+      <p class="then">Thirty-eight files instead of one?</p>
+      <h2>It reads the<br><span class="ring">file names.</span></h2>
+      <p class="line">Drop them the same way. The Sampler finds the note, the layer and the round robin in each name, and you say which word means what.</p>
+      <img class="t-img" src="/plugins/media/sampler/names-still.jpg" alt="Thirty-eight files of a tongue drum, their names read as notes and round robins." loading="lazy">
+    </div>
+    <div class="t" data-b="7">
+      <p class="then">Silence before the note?</p>
+      <h2>Trim to<br>the <span class="hit">sound.</span></h2>
+      <p class="line">Every file slides onto one line, so each note starts when the key goes down. Your files are never changed.</p>
+      <img class="t-img" src="/plugins/media/sampler/trim-still.jpg" alt="Trim, with every file’s waveform slid onto the line it plays from." loading="lazy">
+    </div>
+    <div class="t" data-b="8">
+      <p class="then">Then map them.</p>
+      <h2>See every<br><span class="ring">zone.</span></h2>
+      <p class="line">Zones across the keys and velocity, with crossfades you can drag and round robins that play in order or at random.</p>
+      <img class="t-img" src="/plugins/media/sampler/zones-still.jpg" alt="The zone map of the tongue drum: thirteen notes, three round robins each." loading="lazy">
+    </div>
+    <div class="t" data-b="9">
+      <p class="then">Need a note to hold?</p>
+      <h2>It finds<br>the <span class="hit">loop.</span></h2>
+      <p class="line">Find loop proposes up to four loops, each with a close-up of its seam showing how well the end meets the start. Step through them while you play.</p>
+      <img class="t-img" src="/plugins/media/sampler/loop-still.jpg" alt="Find loop on an organ chord: a proposed loop and a close-up of its seam." loading="lazy">
+    </div>
+    <div class="t" data-b="10">
+      <p class="then">Make it move.</p>
+      <h2>Add a<br><span class="ring">modulator.</span></h2>
+      <p class="line">LFOs, random steps, drawn envelopes and Macros reach a tap’s controls. Here an LFO sweeps where the grains play from.</p>
+      <img class="t-img" src="/plugins/media/sampler/mod-still.jpg" alt="An LFO routed to a granular tap’s Position, the grains moving across the waveform." loading="lazy">
+    </div>
+    <div class="t" data-b="11">
+      <p class="then">No sample yet?</p>
+      <h2>Describe<br><span class="hit">one.</span></h2>
+      <p class="line">Type what you want to hear and a model on your own computer plays it. The clips are sorted by the note each one found, and Add lays them out on the keys. Nothing leaves your computer.</p>
+      <img class="t-img" src="/plugins/media/sampler/generate-still.jpg" alt="Generate: a marimba described in words, sixteen clips made, eight added as two notes." loading="lazy">
+    </div>
+    <div class="t t-center" data-b="12">
+      <p class="then">A loop, a chord, an instrument, a sentence. One window.</p>
+      <h2>The next one’s <span class="hit">yours.</span></h2>
+    </div>
+  </div>
+</div>
+
+<div class="after">
+  <div class="wrap">
+    <section class="feat" id="any-size" aria-labelledby="h-size">
+      <div class="head">
+        <h2 id="h-size">One file or<br>four <span class="hit">thousand.</span></h2>
+        <p>The same window and the same few moves, whatever you bring it.</p>
+      </div>
+      <div class="roles three">
+        <article class="role">
+          <p class="kind">One sample</p>
+          <h3>Drop and play</h3>
+          <p>Drop a file, pick how it plays, and it is on the keys. There is no mapping to set up first.</p>
+        </article>
+        <article class="role">
+          <p class="kind">A loop</p>
+          <h3>Slice and play</h3>
+          <p>Slice cuts it at its hits and gives every piece its own tap and its own key.</p>
+        </article>
+        <article class="role">
+          <p class="kind">A folder</p>
+          <h3>Drop and map</h3>
+          <p>The file names become notes, layers and round robins, Trim lines up the starts, and the zone map shows all of it.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="feat" id="taps-many" aria-labelledby="h-taps">
+      <div class="head">
+        <h2 id="h-taps">One sample,<br>128 <span class="hit">ways.</span></h2>
+        <p>Most samplers give a sample one way to play. Here each way is a tap, and a sample takes up to 128 of them.</p>
+      </div>
+      <ul class="also">
+        <li><b>Its own region</b><span>A tap plays any part of the sample: all of it, one hit, or a few milliseconds.</span></li>
+        <li><b>Its own method</b><span>Repitch on one tap, grains on the next, a stretched copy under both.</span></li>
+        <li><b>Its own keys</b><span>Stack taps on one key as layers, or give each its own key.</span></li>
+        <li><b>Its own sound</b><span>Pitch, envelope, drive, filter and dynamics belong to the tap, not the sample.</span></li>
+        <li><b>Its own movement</b><span>Modulators reach one tap’s controls and leave the others still.</span></li>
+        <li><b>Its own output</b><span>Send a tap to any of the 16 stereo outputs.</span></li>
+      </ul>
+    </section>
+
+    <section class="feat" id="local" aria-labelledby="h-local">
+      <div class="head">
+        <h2 id="h-local">Local<br><span class="hit">intelligence.</span></h2>
+        <p>It runs on your computer. No sample, prompt or project is sent anywhere.</p>
+      </div>
+      <div class="roles two">
+        <article class="role">
+          <p class="kind">Smart algorithms</p>
+          <h3>A few samples, a full instrument</h3>
+          <p>Give the Sampler a handful of samples and it builds the rest of the instrument around them, across the keys.</p>
+        </article>
+        <article class="role">
+          <p class="kind">Local model</p>
+          <h3>Generate and reshape</h3>
+          <p>Generate a new sample from a description, or reshape one you have into something else, then play it like any other.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="feat" id="methods-four" aria-labelledby="h-roles">
+      <div class="head">
+        <h2 id="h-roles">Four ways to<br>read <span class="hit">a sample.</span></h2>
+        <p>Each tap picks its own, and a Sampler can hold all four at once.</p>
+      </div>
+      <div class="roles">
+        <article class="role">
+          <p class="kind">Method</p>
+          <h3>Repitch</h3>
+          <p>Speed and pitch together, as a tape or a classic sampler plays. Hold it, play it once, loop it or ping-pong.</p>
+        </article>
+        <article class="role">
+          <p class="kind">Method</p>
+          <h3>Granular</h3>
+          <p>Grains around a position, with their size, density and spray. Freeze it, or let the position travel.</p>
+        </article>
+        <article class="role">
+          <p class="kind">Method</p>
+          <h3>Stretch</h3>
+          <p>Any speed at the note’s pitch. It can follow your session’s tempo from the sample’s own.</p>
+        </article>
+        <article class="role">
+          <p class="kind">Method</p>
+          <h3>Cycles</h3>
+          <p>Single cycles of the sample, played as an oscillator and scanned through the file.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="feat" id="also" aria-labelledby="h-also">
+      <div class="head">
+        <h2 id="h-also">And in<br>your <span class="hit">DAW.</span></h2>
+        <p>What else is in the window.</p>
+      </div>
+      <ul class="also">
+        <li><b>16 stereo outputs</b><span>Send any tap to its own output, and give it its own effects and fader in your DAW.</span></li>
+        <li><b>Played by your sidechain</b><span>Set the Trigger to Hits and each hit on the sidechain plays a note as loud as the hit.</span></li>
+        <li><b>Record into it</b><span>The red dot records what arrives on the sidechain into a new sample, and the take draws as it arrives.</span></li>
+        <li><b>The pattern as MIDI</b><span>Slice a loop, then drag Pattern onto a track for a MIDI clip that replays the slices as the file had them.</span></li>
+        <li><b>Every note its own expression</b><span>MPE, VST3 note expressions and polyphonic aftertouch: bend one note of a held chord.</span></li>
+        <li><b>Presets that carry their samples</b><span>Save a Sampler with its samples inside one file, and open it on another computer.</span></li>
+      </ul>
+    </section>
+
+    <ul class="nums" aria-label="In numbers">
+      <li><b>128</b><span>taps</span></li>
+      <li><b>4</b><span>methods</span></li>
+      <li><b>4,096</b><span>zones</span></li>
+      <li><b>256</b><span>voices</span></li>
+      <li><b>16</b><span>stereo outputs</span></li>
+    </ul>
+
+    <section class="made" aria-label="How Make Things Sampler was made">
+      <p class="h">Conceived, designed, and perfected by <em>humans.</em></p>
+      <p class="m">Coded and optimized by <em>machines.</em></p>
+    </section>
+  </div>
+
+  <section class="closer" id="get" aria-labelledby="h-get">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="wrap">
+      <h2 id="h-get">Now play it in<br><span class="hit">your session.</span></h2>
+      <div class="plans-wrap">
+        <div class="plans-blur" inert aria-hidden="true">
+          <div class="plans">
+            <article class="plan main">
+              <h3>Make Things Sampler</h3>
+              <p class="kind">Yours to keep</p>
+              <p class="price"><b>$00</b><s>$000</s><span>launch price</span></p>
+              <ul>
+                <li>The instrument, in full</li>
+                <li>AU and VST3 for Mac</li>
+                <li>Updates for this version</li>
+              </ul>
+              <span class="pill">Get Sampler</span>
+            </article>
+            <article class="plan">
+              <h3>All Make Things plugins</h3>
+              <p class="kind">Subscription</p>
+              <p class="price"><b>$00</b><span>a month, or $00 a year</span></p>
+              <ul>
+                <li>Sampler and every other plugin</li>
+                <li>Every update, while subscribed</li>
+              </ul>
+              <span class="pill ghost">Get all plugins</span>
+            </article>
+            <article class="plan">
+              <h3>StemShare Group</h3>
+              <p class="kind">For members</p>
+              <p class="price"><b>$00</b><span>while you’re a member</span></p>
+              <ul>
+                <li>Included with your group</li>
+                <li>Download it from your account</li>
+              </ul>
+              <span class="pill ghost">Sign in</span>
+            </article>
+          </div>
+          <p class="trial">Try it free for 00 days, with full sound.</p>
+        </div>
+        <div class="sticker-rail"><p class="sticker">Coming Soon</p></div>
+      </div>
+      <p class="notify-link"><a href="/waitlist/">Join the waitlist →</a></p>
+    </div>
+  </section>
+  <div class="wrap">
+    <footer class="foot">
+      <span>Make Things Sampler · AU · VST3 · macOS 12+ · Designed by humans, coded by AI agents</span>
+      <a href="/plugins/">All Make Things plugins →</a>
+    </footer>
+  </div>
+</div>
+<script>
+(() => {
+  // The stage: scroll is a position along the beats; between two beats the camera flies, the clips crossfade and the
+  // text changes. Only the clips in view play. Taken from the Modular page's engine, without its flights to and from /plugins.
+  // r is the part of the window a beat frames, in the recordings' CSS pixels (the plugin's Full window at 1280 × 760). Where
+  // the camera zooms in, c is a close-up filmed sharp at that size, laid over `under`, the full-window clip it came from.
+  const BEATS = [
+    { c: 'hero', r: [0, 0, 1280, 760], len: 1, hero: 1, id: 'top' },
+    { c: 'drop', r: [0, 0, 1020, 600], len: 1.3, id: 'drop' },
+    { c: 'slice', r: [540, 30, 1280, 500], len: 1.3, id: 'slice' },
+    { c: 'taps', under: 'hero', r: [28, 436, 648, 760], len: 1.1, id: 'taps' },
+    { c: 'methods-close', under: 'methods', r: [28, 36, 648, 760], len: 1.2, id: 'methods' },
+    { c: 'pages-close', under: 'pages', r: [236, 436, 880, 760], len: 1.2 },
+    { c: 'names-close', under: 'names', r: [28, 40, 668, 440], len: 1.2, id: 'names' },
+    { c: 'trim-close', under: 'trim', r: [28, 40, 668, 440], len: 1.1 },
+    { c: 'zones', r: [20, 30, 1030, 450], len: 1.2, id: 'zones' },
+    { c: 'loop-close', under: 'loop', r: [700, 36, 1272, 436], len: 1.2, id: 'loop' },
+    { c: 'mod-close', under: 'mod', r: [0, 36, 560, 760], len: 1.2, id: 'modulate' },
+    { c: 'generate-close', under: 'generate', r: [820, 30, 1272, 440], len: 1.3, id: 'generate' },
+    { c: 'hero', r: [0, 0, 1280, 760], len: 1, center: 1, dim: .55 },
+  ];
+  const stage = document.getElementById('stage'), scroller = document.getElementById('scroller'), world = document.getElementById('world');
+  const dimmer = document.getElementById('dimmer'), scrim = document.getElementById('scrim');
+  const bar = document.getElementById('bar'), markIn = document.getElementById('markIn');
+  const layers = Object.fromEntries([...world.querySelectorAll('[data-clip]')].map((e) => [e.dataset.clip, e]));
+  const texts = [...stage.querySelectorAll('.t')];
+  const links = [...bar.querySelectorAll('a')];
+  let hydrated = false;
+  function hydrate() {
+    if (hydrated) return;
+    hydrated = true;
+    document.querySelectorAll('[data-poster]').forEach((v) => { v.poster = v.dataset.poster; });
+    document.querySelectorAll('[data-src]').forEach((v) => { v.src = v.dataset.src; });
+  }
+  if (document.documentElement.classList.contains('still')) {
+    Object.values(layers).forEach((v) => { if (v.pause) { v.pause(); v.preload = 'none'; } });
+    return;
+  }
+  const W0 = 1000, H0 = 593.75, VW = 1280;
+  for (const el of world.querySelectorAll('[data-box]')) {
+    const [x, y, w, h] = el.dataset.box.split(',').map(Number), k = W0 / VW;
+    Object.assign(el.style, { left: x * k + 'px', top: y * k + 'px', width: w * k + 'px', height: h * k + 'px' });
+  }
+  const isClose = (n) => !!layers[n]?.dataset.box;
+  const layersOf = (b) => (b.under ? [b.under, b.c] : [b.c]);
+  const norm = ([x0, y0, x1, y1]) => [x0 / VW, y0 / VW, x1 / VW, y1 / VW];
+  const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+  let vw = 0, vh = 0, step = 0, wide = true, cams = [], starts = [], total = 0;
+  function layout() {
+    vw = stage.clientWidth; vh = stage.clientHeight;
+    wide = vw / vh >= 1.2 && vw >= 860;
+    stage.classList.toggle('wide', wide); stage.classList.toggle('tall', !wide);
+    step = vh;
+    starts = []; total = 0;
+    BEATS.forEach((b) => { starts.push(total); total += b.len; });
+    scroller.style.height = ((total - 1) * step + vh) + 'px';
+    cams = BEATS.map((b) => {
+      const [u0, v0, u1, v1] = norm(b.r);
+      let sx0, sy0, sx1, sy1;
+      if (b.hero) { sx0 = vw * (wide ? .06 : .03); sx1 = vw * (wide ? .94 : .97); sy0 = vh * .62; sy1 = vh * 1.5; }
+      else if (b.center) { sx0 = vw * .08; sx1 = vw * .92; sy0 = vh * .08; sy1 = vh * .92; }
+      else if (wide) { sx0 = vw * .37; sx1 = vw * .985; sy0 = vh * .08; sy1 = vh * .97; }
+      else { sx0 = vw * .03; sx1 = vw * .97; sy0 = 48; sy1 = vh * .5; }
+      const z = Math.min((sx1 - sx0) / ((u1 - u0) * W0), (sy1 - sy0) / ((v1 - v0) * W0));
+      return { cx: (u0 + u1) / 2 * W0, cy: (v0 + v1) / 2 * W0, sx: (sx0 + sx1) / 2, sy: b.hero ? sy0 + (v1 - v0) * W0 * z / 2 : (sy0 + sy1) / 2, lz: Math.log(z), rot: b.hero ? 22 : 0 };
+    });
+  }
+  const scrollTopOf = () => scroller.getBoundingClientRect().top + scrollY;
+  const beatAt = (id) => BEATS.findIndex((b) => b.id === id);
+  links.forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); const i = beatAt(a.dataset.go); scrollTo({ top: scrollTopOf() + starts[i] * step, behavior: 'auto' }); }));
+  let pos = 0, shown = -1, lastCam = null;
+  // Only the clips of the beat the camera has reached play; the ones it's flying to are fetched and wait on their first frame.
+  function activate(playing, coming) {
+    for (const [n, el] of Object.entries(layers)) {
+      if (!el.pause) continue;
+      if (playing.has(n) || coming.has(n)) { if (el.preload !== 'auto') el.preload = 'auto'; }
+      if (playing.has(n)) { if (el.paused) { const r = el.play(); if (r) r.catch(() => {}); } continue; }
+      if (!el.paused) el.pause();
+      if (coming.has(n) && el.currentTime > .05) { try { el.currentTime = 0; } catch { /* not ready */ } }
+    }
+  }
+  function render(p) {
+    let i = 0;
+    for (let k = 0; k < BEATS.length; k++) if (p >= starts[k]) i = k;
+    const b = BEATS[i], next = BEATS[Math.min(i + 1, BEATS.length - 1)];
+    const f = p - starts[i], flyFrom = b.len - 1;
+    // Every beat holds first, so its text can be read. The first answers the first scroll at once.
+    const t0 = Math.min(1, f / .72);
+    const e = i === BEATS.length - 1 ? 0 : i === 0 ? .4 * t0 + .6 * smooth(t0) : smooth((f - flyFrom - .28) / .44);
+    const fade = i === 0 ? smooth((f - .28) / .44) : e;
+    const A = cams[i], C = cams[Math.min(i + 1, BEATS.length - 1)];
+    const lerp = (x, y) => x + (y - x) * e;
+    const dist = Math.hypot(A.cx - C.cx, A.cy - C.cy) / W0;
+    const dolly = Math.min(.5, dist * .9) * Math.sin(Math.PI * e);
+    const z = Math.exp(lerp(A.lz, C.lz) - dolly);
+    const cx = lerp(A.cx, C.cx), cy = lerp(A.cy, C.cy), sx = lerp(A.sx, C.sx), sy = lerp(A.sy, C.sy), rot = lerp(A.rot, C.rot);
+    world.style.transform = 'translate3d(' + (sx - cx * z).toFixed(2) + 'px,' + (sy - cy * z).toFixed(2) + 'px,0) rotateX(' + rot.toFixed(2) + 'deg) scale(' + z.toFixed(4) + ')';
+    lastCam = { cx, cy, sx, sy, lz: Math.log(z), rot };
+    // Clips: the coming ones fade in over the current ones. A full-window clip stays under to the end of the flight; a
+    // close-up the camera is leaving fades out, so the window behind it shows as the camera pulls back.
+    const inA = new Set(layersOf(b)), inB = new Set(i === BEATS.length - 1 ? [] : layersOf(next));
+    for (const [n, el] of Object.entries(layers)) {
+      const a = inA.has(n), bb = inB.has(n) && fade > 0;
+      const o = a && inB.has(n) ? 1 : a ? (isClose(n) ? 1 - fade : 1) : bb ? fade : 0;
+      el.style.visibility = o > 0 ? 'visible' : 'hidden';
+      el.style.opacity = o.toFixed(3);
+      el.style.zIndex = (isClose(n) ? 3 : 1) + (bb && !a ? 1 : 0);
+    }
+    // A beat is reached when the camera lands on it, a little before its text is fully in. Its clips start from the
+    // beginning then, scrolling down or back up.
+    let arrived = 0;
+    for (let k = 0; k < BEATS.length; k++) if (p >= starts[k] - .28) arrived = k;
+    const playing = new Set(layersOf(BEATS[arrived]));
+    if (arrived !== shown) {
+      for (const n of playing) { const r = layers[n]; if (r.pause) { try { r.currentTime = 0; } catch { /* not ready */ } } }
+      shown = arrived;
+    }
+    const coming = new Set([...layersOf(next), ...(BEATS[i + 2] ? layersOf(BEATS[i + 2]) : [])].filter((n) => !playing.has(n)));
+    activate(playing, coming);
+    const textEdge = (t) => smooth(t / .22);
+    texts.forEach((el, k) => {
+      const B = BEATS[k], st = starts[k], en = st + B.len;
+      const inT = k === 0 ? 1 : textEdge(p - (st - .2));
+      const outT = k === BEATS.length - 1 ? 1 : k === 0 ? 1 - smooth((p - .04) / .36) : textEdge((en - .22) - p);
+      const o = Math.min(inT, outT);
+      if (o <= .001) { el.style.visibility = 'hidden'; el.style.opacity = 0; return; }
+      el.style.visibility = 'visible'; el.style.opacity = o.toFixed(3);
+      const dy = k === 0 ? -p * step * .13 : (1 - inT) * 26 - (1 - outT) * 26;
+      el.style.transform = (wide && !B.hero) || B.center ? 'translate3d(0,calc(-50% + ' + dy.toFixed(1) + 'px),0)' : 'translate3d(0,' + dy.toFixed(1) + 'px,0)';
+    });
+    dimmer.style.opacity = (lerp(b.dim || 0, next.dim || 0) * .86).toFixed(3);
+    const scrimOf = (x) => (x.hero || x.center ? 0 : 1);
+    scrim.style.opacity = (scrimOf(b) + (scrimOf(next) - scrimOf(b)) * fade).toFixed(3);
+    const barOn = smooth((p - .55) / .3);
+    bar.style.opacity = barOn.toFixed(3); bar.style.pointerEvents = barOn > .5 ? 'auto' : 'none';
+    markIn.style.opacity = (1 - barOn).toFixed(3); markIn.style.pointerEvents = barOn > .5 ? 'none' : 'auto';
+    let cur = -1;
+    links.forEach((a, k) => { if (p + .3 >= starts[beatAt(a.dataset.go)]) cur = k; });
+    links.forEach((a, k) => {
+      a.classList.toggle('on', k === cur); a.classList.toggle('done', k < cur);
+      a.parentElement.classList.toggle('on', k === Math.max(cur, 0));
+      if (k === cur) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+    });
+  }
+  const target = () => Math.max(0, Math.min(total - 1 + .001, (scrollY - scrollTopOf()) / step));
+  let raf = 0, last = -1, lastT = 0;
+  function frame(now) {
+    raf = 0;
+    const t = target();
+    const dt = lastT ? Math.min(.25, (now - lastT) / 1000) : 1 / 60;
+    lastT = now;
+    pos += (t - pos) * (1 - Math.exp(-dt / .07));
+    if (Math.abs(t - pos) < .0008) pos = t;
+    if (pos !== last) { render(pos); last = pos; }
+    if (pos !== t) raf = requestAnimationFrame(frame); else lastT = 0;
+  }
+  let entering = false;
+  const kick = () => { if (!raf && !entering) raf = requestAnimationFrame(frame); };
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('resize', () => { if (entering) return; layout(); last = -1; pos = target(); render(pos); });
+  // Once the first view has settled, fetch the rest, so no beat waits for its picture.
+  addEventListener('load', () => { if (document.prerendering) addEventListener('prerenderingchange', () => setTimeout(hydrate, 1200), { once: true }); else setTimeout(hydrate, 1200); }, { once: true });
+  layout();
+  pos = target(); render(pos);
+
+  // Arriving from the Sampler card on /plugins (plugins/index.html, "Into the Modular page or the Sampler page and back"): that page left
+  // the card's picture showing, the top of this window at the card's width, and said where. The window starts there,
+  // cropped the same, flat, and flies into its first pose while the rest fades in. Only on the same window size, at the top.
+  const glow2 = stage.querySelector('.glow2'), hero = texts[0];
+  const readHand = (k, store = sessionStorage) => { try { const h = JSON.parse(store.getItem(k) || 'null'); return h && h.vw === innerWidth && Math.abs(h.vh - innerHeight) < 3 ? h : null; } catch { return null; } };
+  const cardPose = (h) => { const c = W0 * h.h / h.w; return { cam: { cx: W0 / 2, cy: c / 2, sx: h.x + h.w / 2, sy: h.y + h.h / 2, lz: Math.log(h.w / W0), rot: 0 }, clip: Math.max(0, H0 - c), keepHeader: h.from === '/plugins/' }; };
+  const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  // The card's page pushes in toward the picture and comes to rest, so the flight here is a whole movement of its own: how
+  // long the page took to load between the two never shows as a stall mid-motion.
+  const curve = ease;
+  function renderEntry(x, from) {
+    render(0);
+    const e = curve(Math.min(1, Math.max(0, x))), A = from.cam, C = cams[0], lerp = (a, b) => a + (b - a) * e;
+    const z = Math.exp(lerp(A.lz, C.lz)), cx = lerp(A.cx, C.cx), cy = lerp(A.cy, C.cy), sx = lerp(A.sx, C.sx), sy = lerp(A.sy, C.sy);
+    world.style.transform = 'translate3d(' + (sx - cx * z).toFixed(2) + 'px,' + (sy - cy * z).toFixed(2) + 'px,0) rotateX(' + lerp(A.rot, C.rot).toFixed(2) + 'deg) scale(' + z.toFixed(4) + ')';
+    world.style.clipPath = x < 1 && from.clip > 0 ? 'inset(0 0 ' + (from.clip * (1 - e)).toFixed(1) + 'px 0 round 6px)' : '';
+    const o = x < 1 ? smooth((x - .45) / .55).toFixed(3) : '';
+    hero.style.opacity = o === '' ? hero.style.opacity : o; glow2.style.opacity = o;
+    markIn.style.opacity = from.keepHeader ? '' : o;
+  }
+  function fly(from, x0, x1, ms, done) {
+    entering = true;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const q = Math.min(1, (now - t0) / ms);
+      renderEntry(x0 + (x1 - x0) * q, from);
+      if (q < 1) requestAnimationFrame(tick); else { entering = false; done(); }
+    };
+    requestAnimationFrame(tick);
+  }
+  // The card's position comes through localStorage, which a page Chrome prerendered shares; that page reads it when it's
+  // shown, not when it loaded.
+  function arrive() {
+    const arrival = readHand('mt-fly-sampler', localStorage);
+    try { localStorage.removeItem('mt-fly-sampler'); } catch { /* fine */ }
+    if (!arrival || Date.now() - arrival.t > 5000 || scrollY > 4) return;
+    layout();
+    // The card's page flew the window here and it landed in this first pose: only the words come in.
+    if (arrival.landed) {
+      last = -1; pos = target(); render(pos);
+      const timing = { duration: 380, easing: 'ease-out', fill: 'backwards' };
+      for (const el of [hero, glow2, ...(arrival.from === '/plugins/' ? [] : [markIn])]) el.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      return;
+    }
+    const from = cardPose(arrival);
+    renderEntry(0, from);
+    fly(from, 0, 1, 1050, () => { renderEntry(1, from); last = -1; pos = target(); render(pos); });
+  }
+  if (document.prerendering) addEventListener('prerenderingchange', arrive, { once: true }); else arrive();
+  // Back to /plugins. The flight is played whole there (shared/fly-modular.js, as the way in is): this page only fades to
+  // its bare window where it is (the hero clip under the beat's clips, everything else out) and leaves its camera. From
+  // below the scroll, the page first scrolls back to where the stage is in view.
+  const leaveCamera = () => { try { if (lastCam) sessionStorage.setItem('mt-sampler-back', JSON.stringify({ cam: lastCam, vw: innerWidth, vh: innerHeight, t: Date.now() })); } catch { /* the page opens as it is */ } };
+  document.querySelectorAll('.mark, .foot a[href="/plugins/"]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || entering) return;
+    e.preventDefault();
+    cancelAnimationFrame(raf); raf = 0;
+    entering = true;
+    const p = pos, scrolled = scrollY, pinned = Math.min(scrolled, scrollTopOf() + (total - 1) * step), up = scrolled - pinned > 4;
+    const t0 = performance.now(), ms = up ? 650 : 320;
+    const tick = (now) => {
+      const q = Math.min(1, (now - t0) / ms), k = curve(q);
+      if (up) scrollTo(0, scrolled + (pinned - scrolled) * k);
+      render(p);
+      for (const [n, el] of Object.entries(layers)) {
+        if (n === 'hero') { el.style.visibility = 'visible'; el.style.opacity = '1'; el.style.zIndex = 0; continue; }
+        const v = +el.style.opacity * (1 - k); el.style.opacity = v.toFixed(3); if (v <= 0) el.style.visibility = 'hidden';
+      }
+      for (const el of [...texts, glow2, dimmer, scrim, bar]) el.style.opacity = ((el === glow2 ? 1 : +el.style.opacity) * (1 - k)).toFixed(3);
+      bar.style.pointerEvents = 'none';
+      if (q < 1) { requestAnimationFrame(tick); return; }
+      leaveCamera();
+      location.href = a.href;
+    };
+    requestAnimationFrame(tick);
+  }));
+  // Leaving by the browser's back button: the same hand-off, from wherever the camera is.
+  addEventListener('pagehide', () => { if (!entering) leaveCamera(); });
+  // Back here from the browser's page cache, after flying back: the window is in its first pose again.
+  addEventListener('pageshow', (e) => { if (!e.persisted) return; entering = false; world.style.clipPath = ''; glow2.style.opacity = ''; for (const el of [...texts, dimmer, scrim, bar]) el.style.opacity = ''; last = -1; pos = target(); render(pos); });
+  window.__stage = { pos: () => pos, starts: () => starts, step: () => step, top: scrollTopOf, beats: BEATS.length, playing: () => Object.entries(layers).filter(([, v]) => v.pause && !v.paused).map(([n]) => n), transform: () => world.style.transform };
+})();
+</script>
+<a class="pill wl" id="wlPill" href="/waitlist/">Join the waitlist</a>
+<script src="/shared/waitlist-pill.js"></script>
+</body>
+</html>

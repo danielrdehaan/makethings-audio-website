@@ -1,3 +1,6 @@
+// The flights between a card on /plugins and that plugin's page: Modular's (flyToModular, …) and the Sampler's (flyToSampler, …),
+// one set of functions each from the same code (flights(), at the end). What follows describes Modular's; the Sampler's is the
+// same with its own window, picture and hand-off keys.
 // The flights between /plugins' Modular card and the Modular page, both played whole on /plugins, so a page load can only
 // show before or after the motion, never as a pause in it. A copy of the Modular window (its first frame, the card's
 // picture) moves on the same camera and perspective as the Modular page's own window, while everything else on /plugins
@@ -8,7 +11,9 @@
 //    (sessionStorage 'mt-modular-back'); this page draws the window there before it first paints, then flies it onto the
 //    card while the page comes back in around it. The browser's back button leaves the same hand-off.
 (() => {
-  const W0 = 1000, H0 = 625, PIC = '/plugins/media/modular/hero.jpg';
+function flights({ name, H0, PIC, inKey, backKey, CARD }) {
+  const W0 = 1000, BACK = '__' + name.toLowerCase() + 'Back';
+  const api = {};
   const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
   const ease = (q) => (q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
   const camCss = (c, z) => 'translate3d(' + (c.sx - c.cx * z).toFixed(2) + 'px,' + (c.sy - c.cy * z).toFixed(2) + 'px,0) rotateX(' + c.rot.toFixed(2) + 'deg) scale(' + z.toFixed(4) + ')';
@@ -43,7 +48,7 @@
   }
   const restore = (els) => { for (const el of els) { el.style.transform = ''; el.style.opacity = ''; el.style.transition = ''; } };
 
-  window.flyToModular = function ({ art, href, others, fadeOnly = [], from, top }) {
+  api.flyTo = function ({ art, href, others, fadeOnly = [], from, top }) {
     const vw = innerWidth, vh = innerHeight, r = art.getBoundingClientRect();
     // The Modular page's first pose for this window: plugins/modular, layout(), the 'hero' beat's camera.
     const wide = vw / vh >= 1.2 && vw >= 860;
@@ -61,7 +66,7 @@
       const q = Math.min(1, (now - t0) / ms);
       frame(ease(q), base, fadeBase);
       if (q < 1) { requestAnimationFrame(tick); return; }
-      try { localStorage.setItem('mt-fly-modular', JSON.stringify({ landed: true, x: r.left, y: r.top, w: r.width, h: r.height, vw, vh, top, from, t: Date.now() })); } catch { /* the page opens as it is */ }
+      try { localStorage.setItem(inKey, JSON.stringify({ landed: true, x: r.left, y: r.top, w: r.width, h: r.height, vw, vh, top, from, t: Date.now() })); } catch { /* the page opens as it is */ }
       location.href = href;
     };
     requestAnimationFrame(tick);
@@ -72,9 +77,9 @@
       if (!e.persisted) return;
       let tries = 0;
       const go = () => {
-        if (!window.startModularBack(++tries < 10 ? null : C)) { if (tries < 10) { requestAnimationFrame(go); return; } persp.remove(); art.style.visibility = ''; restore([...others, ...fadeOnly]); return; }
+        if (!api.startBack(++tries < 10 ? null : C)) { if (tries < 10) { requestAnimationFrame(go); return; } persp.remove(); art.style.visibility = ''; restore([...others, ...fadeOnly]); return; }
         persp.remove();
-        window.flyFromModular({ art, others });
+        api.flyFrom({ art, others });
       };
       go();
     }, { once: true });
@@ -83,8 +88,7 @@
   // The way back. Where the card sits on /plugins, for this window size, is remembered by /plugins (rememberCard), so the
   // flight can start the moment its window is drawn, before the rest of the page has loaded; the page's parts join it when
   // they exist (flyFromModular), at the point the flight has reached.
-  const CARD = 'mt-modular-cardrect';
-  window.rememberModularCard = function (art) {
+  api.rememberCard = function (art) {
     const r = art.getBoundingClientRect();
     if (!r.width || scrollY > 4) return;
     try { sessionStorage.setItem(CARD, JSON.stringify({ left: r.left, top: r.top, width: r.width, height: r.height, vw: innerWidth, vh: innerHeight })); } catch { /* fine */ }
@@ -110,31 +114,31 @@
       if (b.x > 0 || !b.art) { requestAnimationFrame(tick); return; }
       b.persp.remove(); b.art.style.visibility = '';
       restore(b.others);
-      window.__modularBack = null;
+      window[BACK] = null;
     };
     requestAnimationFrame(tick);
   }
 
   // Called from /plugins' <head>: if the Modular page just left its camera, draw its window there now, before this page
   // first paints, hide the page's parts (html.fly-in), and start the flight if the card's place is known.
-  window.startModularBack = function (cam) {
+  api.startBack = function (cam) {
     let h = null, card = null;
-    try { h = cam ? { cam, vw: innerWidth, vh: innerHeight, t: Date.now() } : JSON.parse(sessionStorage.getItem('mt-modular-back') || 'null'); sessionStorage.removeItem('mt-modular-back'); card = JSON.parse(sessionStorage.getItem(CARD) || 'null'); } catch { return false; }
+    try { h = cam ? { cam, vw: innerWidth, vh: innerHeight, t: Date.now() } : JSON.parse(sessionStorage.getItem(backKey) || 'null'); sessionStorage.removeItem(backKey); card = JSON.parse(sessionStorage.getItem(CARD) || 'null'); } catch { return false; }
     if (!h || !h.cam || Date.now() - h.t > 6000 || h.vw !== innerWidth || Math.abs(h.vh - innerHeight) > 2) return false;
     if (/\/plugins\/eq\/?$/.test(location.pathname) || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const { persp, world } = overlay(PIC);
     world.style.transform = camCss(h.cam, Math.exp(h.cam.lz));
     (document.body || document.documentElement).appendChild(persp);
     document.documentElement.classList.add('fly-in');
-    const b = window.__modularBack = { cam: h.cam, persp, world, A: null, others: [], art: null, x: 1 };
+    const b = window[BACK] = { cam: h.cam, persp, world, A: null, others: [], art: null, x: 1 };
     if (card && card.vw === innerWidth && Math.abs(card.vh - innerHeight) < 3) { b.A = cardPose(card); runBack(b); }
     return true;
   };
 
   // From /plugins' own script, once the page is there: the card's real place, and the page's parts, which ride the camera
   // in from wherever the flight has got to.
-  window.flyFromModular = function ({ art, others }) {
-    const b = window.__modularBack;
+  api.flyFrom = function ({ art, others }) {
+    const b = window[BACK];
     if (!b || b.art) return false;
     if (b.persp.parentNode !== document.body) document.body.appendChild(b.persp);
     b.art = art; art.style.visibility = 'hidden';
@@ -146,4 +150,9 @@
     if (b.t0 === undefined) runBack(b);
     return true;
   };
+  window['flyTo' + name] = api.flyTo; window['start' + name + 'Back'] = api.startBack; window['flyFrom' + name] = api.flyFrom; window['remember' + name + 'Card'] = api.rememberCard;
+}
+// H0: the window's height where it is 1000 wide. PIC: the first frame of its page's opening clip, which the card shows.
+flights({ name: 'Modular', H0: 625, PIC: '/plugins/media/modular/hero.jpg', inKey: 'mt-fly-modular', backKey: 'mt-modular-back', CARD: 'mt-modular-cardrect' });
+flights({ name: 'Sampler', H0: 593.75, PIC: '/plugins/media/sampler/hero.jpg', inKey: 'mt-fly-sampler', backKey: 'mt-sampler-back', CARD: 'mt-sampler-cardrect' });
 })();

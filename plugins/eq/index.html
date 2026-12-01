@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Make Things EQ</title>
 <script>if (!/\/plugins\/eq\/?$/.test(location.pathname)) document.documentElement.classList.add('list');</script>
-<script src="/shared/fly-modular.js"></script>
-<script>try { window.startModularBack(); } catch { /* no storage: no flight */ }</script>
+<script src="/shared/fly-modular.js?v=2"></script>
+<script>try { window.startModularBack(); window.startSamplerBack(); } catch { /* no storage: no flight */ }</script>
 <meta name="description" content="The EQ that does it all, and makes it feel simple. One session, every feature. AU and VST3 for Mac. Windows coming.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Make Things EQ">
@@ -381,7 +381,7 @@ html.list .lp { display: flex; visibility: visible; }
 /* The Modular card's picture: the top of the real window, at its full width, as the Modular page's flight starts. */
 .lp-shot { background: var(--raise); }
 .lp-shot img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 0; }
-html.fly-in .stage > .glow2, html.fly-in .stage > .persp, html.fly-in .lp-head, html.fly-in .lp-eq, html.fly-in .lp-side .lp-ph:not(.mod-card), html.fly-in .mod-card > :not(.lp-art), html.fly-in .mod-card .lp-beta, html.fly-in .lp-faq, html.fly-in .mod-card .lp-art { opacity: 0; }
+html.fly-in .stage > .glow2, html.fly-in .stage > .persp, html.fly-in .lp-head, html.fly-in .lp-eq, html.fly-in .lp-side .lp-ph, html.fly-in .lp-faq, html.fly-in .mod-card .lp-art { opacity: 0; }
 a.lp-ph { text-decoration: none; }
 .lp-ph .lp-go { display: block; margin-top: 6px; }
 a.lp-ph:hover .lp-go, a.lp-ph:focus-visible .lp-go { transform: translateX(4px); }
@@ -541,12 +541,12 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
           </div>
         </a>
         <div class="lp-side" id="lpSide">
-          <div class="lp-ph">
-            <div class="lp-art g-dynamics"></div>
-            <h2>Dynamics</h2>
-            <p>The compressor that gates too, and shows every move.</p>
-            <em>Coming</em>
-          </div>
+          <a class="lp-ph fly-card" id="lpSmp" href="/plugins/sampler/">
+            <div class="lp-art lp-shot" id="lpSmpArt"><img src="/plugins/media/sampler/hero.jpg" alt="The Make Things Sampler window." decoding="async"><span class="lp-beta small">Beta Testing</span></div>
+            <h2>Sampler</h2>
+            <p>Any number of samples. Any way of playing them.</p>
+            <span class="lp-go" aria-hidden="true">See it →</span>
+          </a>
           <a class="lp-ph mod-card" id="lpMod" href="/plugins/modular/">
             <div class="lp-art lp-shot" id="lpModArt"><img src="/plugins/media/modular/hero.jpg" alt="The Make Things Modular window." decoding="async"><span class="lp-beta small">Beta Testing</span></div>
             <h2>Modular</h2>
@@ -791,9 +791,9 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   <div class="wrap">
     <div class="lp-more">
       <div class="lp-ph">
-        <div class="lp-art g-sampler"></div>
-        <h2>Sampler</h2>
-        <p>The sampler that goes granular, and makes anything playable.</p>
+        <div class="lp-art g-dynamics"></div>
+        <h2>Dynamics</h2>
+        <p>The compressor that gates too, and shows every move.</p>
         <em>Coming</em>
       </div>
       <div class="lp-ph">
@@ -1309,42 +1309,45 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
 })();
 </script>
 <script>
-// Into the Modular page and back, both played whole here (shared/fly-modular.js): the flight in, then the Modular page
-// opens with the window already landed; the way back, from where that page left its window onto this card.
+// Into the Modular page or the Sampler page and back, both played whole here (shared/fly-modular.js): the flight in, then
+// that page opens with the window already landed; the way back, from where that page left its window onto its card.
 (() => {
-  const card = document.getElementById('lpMod'), art = document.getElementById('lpModArt');
-  if (!card || !art) return;
   const html = document.documentElement, still = () => html.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const targets = () => [
-    ...document.querySelectorAll('.stage > .glow2, .stage > .persp, .lp-head, .lp-eq, .lp-side .lp-ph:not(.mod-card), .lp-faq'),
-    ...[...card.children].filter((e) => e !== art), ...art.querySelectorAll('.lp-beta'),
-  ];
-  let prefetched = false;
-  const prefetch = () => { if (prefetched) return; prefetched = true; const l = document.createElement('link'); l.rel = 'prefetch'; l.href = card.href; document.head.appendChild(l); };
-  if (!still()) {
-    // Chrome loads the Modular page ahead, so the flight never waits for it; other browsers just load it on the click.
-    if (HTMLScriptElement.supports?.('speculationrules')) {
-      const rules = document.createElement('script');
-      rules.type = 'speculationrules';
-      rules.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: ['/plugins/modular/'], eagerness: 'eager' }] });
-      document.head.appendChild(rules);
-    }
+  const cards = [['Modular', 'lpMod', 'lpModArt', 625], ['Sampler', 'lpSmp', 'lpSmpArt', 593.75]]
+    .map(([name, id, artId, h0]) => ({ name, h0, card: document.getElementById(id), art: document.getElementById(artId) })).filter((c) => c.card && c.art);
+  if (!still() && HTMLScriptElement.supports?.('speculationrules')) {
+    // Chrome loads the pages ahead, so a flight never waits for one; other browsers just load it on the click.
+    const rules = document.createElement('script');
+    rules.type = 'speculationrules';
+    rules.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: cards.map((c) => new URL(c.card.href).pathname), eagerness: 'eager' }] });
+    document.head.appendChild(rules);
   }
-  card.addEventListener('pointerenter', prefetch); card.addEventListener('focus', prefetch); card.addEventListener('touchstart', prefetch, { passive: true });
-  card.addEventListener('click', (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || still() || !html.classList.contains('list')) return;
-    const r = art.getBoundingClientRect();
-    if (!r.width || r.height / r.width > 625 / 1000) return;
-    if (!window.flyToModular) return;
-    e.preventDefault();
-    window.flyToModular({ art, href: card.href, others: targets(), from: '/plugins/', top: scrollY < 4 });
-  });
-  // Back from the Modular page: its window was drawn where that page left it (startModularBack, in <head>); it flies onto
-  // the card now, the page coming back in around it.
-  if (window.__modularBack) window.flyFromModular({ art, others: targets() });
-  // Where the card sits, so the next way back can start flying before this page has loaded.
-  const remember = () => { if (html.classList.contains('list') && !window.__modularBack) window.rememberModularCard(art); };
-  addEventListener('load', remember); addEventListener('resize', remember); card.addEventListener('pointerenter', remember);
+  for (const { name, h0, card, art } of cards) {
+    // Everything that rides the camera: the page around this card, the other cards, and this card's own words and sticker.
+    const targets = () => [
+      ...document.querySelectorAll('.stage > .glow2, .stage > .persp, .lp-head, .lp-eq, .lp-faq'),
+      ...[...document.querySelectorAll('.lp-side .lp-ph')].filter((e) => e !== card),
+      ...[...card.children].filter((e) => e !== art), ...art.querySelectorAll('.lp-beta'),
+    ];
+    const back = '__' + name.toLowerCase() + 'Back';
+    let prefetched = false;
+    const prefetch = () => { if (prefetched) return; prefetched = true; const l = document.createElement('link'); l.rel = 'prefetch'; l.href = card.href; document.head.appendChild(l); };
+    card.addEventListener('pointerenter', prefetch); card.addEventListener('focus', prefetch); card.addEventListener('touchstart', prefetch, { passive: true });
+    card.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || still() || !html.classList.contains('list')) return;
+      const r = art.getBoundingClientRect();
+      if (!r.width || r.height / r.width > h0 / 1000) return;
+      if (!window['flyTo' + name]) return;
+      e.preventDefault();
+      window['flyTo' + name]({ art, href: card.href, others: targets(), from: '/plugins/', top: scrollY < 4 });
+    });
+    // Back from the plugin's page: its window was drawn where that page left it (start…Back, in <head>); it flies onto
+    // the card now, the page coming back in around it.
+    if (window[back]) window['flyFrom' + name]({ art, others: targets() });
+    // Where the card sits, so the next way back can start flying before this page has loaded.
+    const remember = () => { if (html.classList.contains('list') && !window[back]) window['remember' + name + 'Card'](art); };
+    addEventListener('load', remember); addEventListener('resize', remember); card.addEventListener('pointerenter', remember);
+  }
 })();
 </script>
 <a class="pill wl" id="wlPill" href="/waitlist/">Join the waitlist</a>
