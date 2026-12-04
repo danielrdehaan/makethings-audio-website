@@ -51,6 +51,8 @@ a { color: inherit; }
 .top .pill { margin-left: auto; }
 .acct { font: 500 15px var(--f-body); color: var(--text); text-decoration: none; }
 .acct:hover { color: var(--ink); }
+/* The manual is the EQ's: its link isn't in the bar while the page shows the list of plugins. */
+html.list .acct.for-eq { display: none; }
 
 /* hero */
 .hero { position: relative; text-align: center; padding-block: clamp(64px, 11vw, 150px) 0; }
@@ -560,6 +562,7 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   <header class="top">
     <a class="mark" href="/">Make Things<span>EQ</span></a>
     <span class="wl-slot" id="wlSlot" aria-hidden="true"></span>
+    <a class="acct for-eq" href="/plugins/manuals/eq/">Manual</a>
     <a class="acct" href="/account/">Account</a>
   </header>
 </div></div>
@@ -567,7 +570,7 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
     <div class="t t-hero" data-b="0">
       <h1 id="h1">The EQ that does it all,<br>and makes it feel <span class="hit">simple.</span></h1>
       <p class="line">One session, every feature. See how little it takes.</p>
-      <div class="ctas"><a class="pill ghost" href="#yours">Mix it yourself</a></div><p class="cue" aria-hidden="true">Scroll ↓</p>
+      <div class="ctas"><a class="pill ghost" href="#yours">Mix it yourself</a><a class="pill ghost" href="/plugins/manuals/eq/">Read the manual</a></div><p class="cue" aria-hidden="true">Scroll ↓</p>
       <img class="t-img" src="/plugins/media/hero.jpg" alt="The full window on the lead vocal of Not Alone in its first chorus." loading="lazy">
     </div>
     <div class="t" data-b="1">
@@ -783,6 +786,7 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   <div class="wrap">
     <footer class="foot">
       <span>Make Things EQ · AU · VST3 · macOS 12+ · Windows coming · Designed by humans, coded by AI agents · “Not Alone” by Fredy V, CC BY 4.0</span>
+      <a href="/plugins/manuals/eq/">The manual →</a>
       <a href="/plugins/">All Make Things plugins →</a>
     </footer>
   </div>
@@ -925,7 +929,8 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   const lp = document.getElementById('lp'), lpEq = document.getElementById('lpEq'), lpSlot = document.getElementById('lpSlot');
   const lpHead = document.getElementById('lpHead'), lpCap = document.getElementById('lpCap'), lpSide = document.getElementById('lpSide'), lpBeta = document.getElementById('lpBeta');
   const markTag = document.querySelector('.mark span');
-  const backLinks = [...document.querySelectorAll('.mark, .foot a')];
+  // The links that lead back to the list of plugins (the footer's manual link is not one: it goes where it says).
+  const backLinks = [...document.querySelectorAll('.mark, .foot a[href="/plugins/"]')];
   // /plugins/eq/ is the EQ page and any other address the list; the page's own anchors only change the hash.
   const isListRoute = () => !/\/plugins\/eq\/?$/.test(location.pathname);
   const pushRoute = (url) => { try { history.pushState(null, '', url); } catch { /* the host doesn't allow it: the page still moves */ } };

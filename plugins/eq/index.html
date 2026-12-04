@@ -51,6 +51,8 @@ a { color: inherit; }
 .top .pill { margin-left: auto; }
 .acct { font: 500 15px var(--f-body); color: var(--text); text-decoration: none; }
 .acct:hover { color: var(--ink); }
+/* The manual is the EQ's: its link isn't in the bar while the page shows the list of plugins. */
+html.list .acct.for-eq { display: none; }
 
 /* hero */
 .hero { position: relative; text-align: center; padding-block: clamp(64px, 11vw, 150px) 0; }
@@ -560,7 +562,7 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   <header class="top">
     <a class="mark" href="/">Make Things<span>EQ</span></a>
     <span class="wl-slot" id="wlSlot" aria-hidden="true"></span>
-    <a class="acct" href="/plugins/manuals/eq/">Manual</a>
+    <a class="acct for-eq" href="/plugins/manuals/eq/">Manual</a>
     <a class="acct" href="/account/">Account</a>
   </header>
 </div></div>
