@@ -6,7 +6,7 @@
 // Billing comes from GET /api/plugin/billing: what Paddle's webhooks recorded, with fresh links to Paddle's customer portal, which
 // is where cancelling and changing a payment method happen. Name, email, password and deleting the account are in account-settings.js.
 import { PLUGIN_API } from './config.js'
-import { dateOf, h, httpsOnly, pluginApi, requireSession, sb, signOut } from './account.js'
+import { dateOf, h, httpsOnly, MANUALS, pluginApi, requireSession, sb, signOut } from './account.js'
 import { accountRows } from './account-settings.js'
 import { verifiedFactors } from './mfa.js'
 
@@ -95,7 +95,9 @@ function pluginsSection() {
       : h('ul', { class: 'rows' }, ids.map((id) => h('li', { class: 'row', 'data-product': id },
         h('div', { class: 'row-main' }, h('h3', {}, nameOf(id)),
           state.sources.filter((s) => s.product_id === id).map((s) => h('p', { class: 'muted small' }, describeSource(s)))),
-        h('a', { class: 'pill ghost small', href: `/downloads/#${encodeURIComponent(id)}` }, 'Download')))))
+        h('div', { class: 'row-actions' },
+          MANUALS[id] && h('a', { class: 'pill ghost small', href: MANUALS[id], 'data-manual': true }, 'Manual'),
+          h('a', { class: 'pill ghost small', href: `/downloads/#${encodeURIComponent(id)}` }, 'Download'))))))
 }
 
 // ── Computers ────────────────────────────────────────────────────────────────────────────────────

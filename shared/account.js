@@ -92,7 +92,10 @@ export function h(tag, props = {}, ...children) {
 }
 
 /** A link's address when it is https, otherwise null: addresses come from the API and only ever go in an href. */
-export const httpsOnly = (url) => (typeof url === 'string' && /^https:\/\//.test(url) ? url : null)
+/** Where each plugin's manual is, for the plugins that have one (by product id). */
+export const MANUALS = { eq: '/plugins/manuals/eq/' }
+
+export const httpsOnly =(url) => (typeof url === 'string' && /^https:\/\//.test(url) ? url : null)
 
 /** "4 Nov 2026" from a timestamp, or '' for none. */
 export function dateOf(iso) {

@@ -560,6 +560,7 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   <header class="top">
     <a class="mark" href="/">Make Things<span>EQ</span></a>
     <span class="wl-slot" id="wlSlot" aria-hidden="true"></span>
+    <a class="acct" href="/plugins/manuals/eq/">Manual</a>
     <a class="acct" href="/account/">Account</a>
   </header>
 </div></div>
@@ -926,7 +927,8 @@ html.list:not(.still) #lpBeta { view-transition-name: eq-beta; }
   const lp = document.getElementById('lp'), lpEq = document.getElementById('lpEq'), lpSlot = document.getElementById('lpSlot');
   const lpHead = document.getElementById('lpHead'), lpCap = document.getElementById('lpCap'), lpSide = document.getElementById('lpSide'), lpBeta = document.getElementById('lpBeta');
   const markTag = document.querySelector('.mark span');
-  const backLinks = [...document.querySelectorAll('.mark, .foot a')];
+  // The links that lead back to the list of plugins (the footer's manual link is not one: it goes where it says).
+  const backLinks = [...document.querySelectorAll('.mark, .foot a[href="/plugins/"]')];
   // /plugins/eq/ is the EQ page and any other address the list; the page's own anchors only change the hash.
   const isListRoute = () => !/\/plugins\/eq\/?$/.test(location.pathname);
   const pushRoute = (url) => { try { history.pushState(null, '', url); } catch { /* the host doesn't allow it: the page still moves */ } };

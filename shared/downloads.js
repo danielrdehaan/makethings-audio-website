@@ -1,7 +1,7 @@
 // /downloads: an installer per plugin the signed-in user has, from GET /api/plugin/latest (15-minute links into R2):
 // version and date, what's new, a button per platform with the visitor's first, and the older versions. Each plugin is
 // anchored at #<id>, because a plugin's Settings › Updates opens /downloads#<id>. A beta tester gets a newer beta.
-import { calendarDate, DOWNLOAD_ICON, h, httpsOnly, pluginApi, renderNotes, requireSession } from './account.js'
+import { calendarDate, DOWNLOAD_ICON, h, httpsOnly, MANUALS, pluginApi, renderNotes, requireSession } from './account.js'
 
 const NAMES = { mac: 'Mac', win: 'Windows' }
 const PLATFORMS = ['mac', 'win']
@@ -102,7 +102,8 @@ function productCard(p) {
   return h('section', { class: 'sect product', id: p.id, 'data-product': p.id },
     h('div', { class: 'product-head' }, h('h2', {}, p.name), p.beta && h('span', { class: 'tag beta', title: 'You’re a beta tester: this is the newest beta' }, 'Beta')),
     h('p', { class: 'meta' }, [`Version ${p.version}`, date, INSTALLS[p.id]].filter(Boolean).join(' · '),
-      ABOUT[p.id] && [' · ', h('a', { href: ABOUT[p.id] }, 'About this plugin')]),
+      ABOUT[p.id] && [' · ', h('a', { href: ABOUT[p.id] }, 'About this plugin')],
+      MANUALS[p.id] && [' · ', h('a', { href: MANUALS[p.id], 'data-manual': true }, 'Manual')]),
     newest && newest.version !== p.version && h('p', { class: 'small', style: 'margin:12px 0 0' }, `${p.name} ${p.version} isn’t available for ${NAMES[platform]} yet. The newest for ${NAMES[platform]} is ${newest.version}.`),
     !newest && h('p', { class: 'small', style: 'margin:12px 0 0' }, `${p.name} isn’t available for ${NAMES[platform]} yet.`),
     h('div', { class: 'options' },
