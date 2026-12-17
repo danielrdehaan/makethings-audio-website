@@ -10,6 +10,12 @@ const LINK_LIFE_MS = 14 * 60 * 1000 // a little under the links' 15 minutes
 const INSTALLS = { modular: 'Modular, Modular FX and Modular MIDI' }
 const ABOUT = { eq: '/plugins/eq/' }
 
+/** The first version of each product whose Mac installer also carries an AAX (Pro Tools). The release manifest doesn't
+ *  list formats, so this follows the releases: a product missing here has no AAX.
+ *  Declared before the top-level await below: the cards are drawn from there, so a const declared after it is not yet
+ *  initialized when they read it. */
+const AAX_SINCE = { modular: '1.0.8', eq: '0.4.8', 'midi-send': '0.1.2', dynamics: '0.1.0', sampler: '0.1.0', piano: '0.1.0' }
+
 const TRIAL_RULE = 'Trials are one per person and one per computer.'
 const WHY_NOT = {
   ended: ['You don’t have a licence for the plugins right now. ', h('a', { href: '/buy/' }, 'See the plans'), '.'],
@@ -82,10 +88,6 @@ function describeArchs(archs) {
   if (!Array.isArray(archs) || !archs.length) return 'Apple Silicon and Intel'
   return [archs.includes('arm64') && 'Apple Silicon', archs.includes('x86_64') && 'Intel'].filter(Boolean).join(' and ') || archs.join(', ')
 }
-
-/** The first version of each product whose Mac installer also carries an AAX (Pro Tools). The release manifest doesn't
- *  list formats, so this follows the releases: a product missing here has no AAX. */
-const AAX_SINCE = { modular: '1.0.8', eq: '0.4.8', 'midi-send': '0.1.2', dynamics: '0.1.0', sampler: '0.1.0', piano: '0.1.0' }
 
 /** Whether version a is b or later (X.Y.Z, compared number by number). */
 function atLeast(a, b) {
