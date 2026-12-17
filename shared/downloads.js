@@ -83,15 +83,27 @@ function describeArchs(archs) {
   return [archs.includes('arm64') && 'Apple Silicon', archs.includes('x86_64') && 'Intel'].filter(Boolean).join(' and ') || archs.join(', ')
 }
 
-function describe(p, d) {
-  if (p === 'win') return 'VST3 for Windows 10 and 11 (64-bit)'
-  return `AU and VST3 for Mac: ${describeArchs(d.archs)}${d.minOS ? ` · macOS ${d.minOS} or later` : ''}`
+/** The first version of each product whose Mac installer also carries an AAX (Pro Tools). The release manifest doesn't
+ *  list formats, so this follows the releases: a product missing here has no AAX. */
+const AAX_SINCE = { modular: '1.0.8', eq: '0.4.8', 'midi-send': '0.1.2', dynamics: '0.1.0', sampler: '0.1.0', piano: '0.1.0' }
+
+/** Whether version a is b or later (X.Y.Z, compared number by number). */
+function atLeast(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number)
+  for (let k = 0; k < 3; k++) if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0)
+  return true
 }
 
-function option(name, p, version, d, primary) {
+function describe(p, d, id, version) {
+  if (p === 'win') return 'VST3 for Windows 10 and 11 (64-bit)'
+  const formats = AAX_SINCE[id] && atLeast(version, AAX_SINCE[id]) ? 'AU, VST3, and AAX' : 'AU and VST3'
+  return `${formats} for Mac: ${describeArchs(d.archs)}${d.minOS ? ` · macOS ${d.minOS} or later` : ''}`
+}
+
+function option(id, name, p, version, d, primary) {
   return h('div', { class: 'option', 'data-platform': p },
     h('a', { class: primary ? 'pill' : 'pill ghost', href: d.url, 'data-installer': true }, DOWNLOAD_ICON(), `Download ${name} ${version} for ${NAMES[p]}`),
-    h('p', {}, describe(p, d)),
+    h('p', {}, describe(p, d, id, version)),
     d.unsigned && h('p', { class: 'warn' }, 'Windows may warn that it’s an unrecognised app: choose More info, then Run anyway.'))
 }
 
@@ -107,8 +119,8 @@ function productCard(p) {
     newest && newest.version !== p.version && h('p', { class: 'small', style: 'margin:12px 0 0' }, `${p.name} ${p.version} isn’t available for ${NAMES[platform]} yet. The newest for ${NAMES[platform]} is ${newest.version}.`),
     !newest && h('p', { class: 'small', style: 'margin:12px 0 0' }, `${p.name} isn’t available for ${NAMES[platform]} yet.`),
     h('div', { class: 'options' },
-      newest && option(p.name, platform, newest.version, newest.platforms[platform], true),
-      theirs && option(p.name, other, p.version, theirs, !newest)),
+      newest && option(p.id, p.name, platform, newest.version, newest.platforms[platform], true),
+      theirs && option(p.id, p.name, other, p.version, theirs, !newest)),
     p.notes.trim() && h('div', { class: 'notes' }, h('h3', {}, 'What’s new'), renderNotes(p.notes)),
     p.history.length > 0 && h('details', {},
       h('summary', {}, p.history.length === 1 ? '1 older version' : `${p.history.length} older versions`),
