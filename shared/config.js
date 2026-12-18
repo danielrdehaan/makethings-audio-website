@@ -23,3 +23,6 @@ export const PLANS = [
 ]
 // src/lib/terms.ts TERMS_VERSION in the stem-share repo: what a new account records agreeing to.
 export const TERMS_VERSION = '2026-06-25'
+// What someone ticks to join a beta from a beta link (/beta/ and, for a new account, /signup/finish/). PLACEHOLDER wording: the tick
+// isn't recorded anywhere, and the site's terms pages are still drafts.
+export const BETA_TERMS = 'I understand this is a beta: it may change or stop working, and it’s for my own use, not to pass on.'
